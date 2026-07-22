@@ -77,3 +77,14 @@ def test_export_csv(tmp_path):
     assert out_path.exists()
     content = out_path.read_text()
     assert "Gym C" in content
+
+
+def test_export_csv_respects_limit(tmp_path):
+    store = make_store(tmp_path)
+    for i in range(5):
+        store.upsert_lead(Lead(gym_name=f"Gym {i}", niche="mma", place_id=f"p{i}"))
+    out_path = tmp_path / "out.csv"
+    n = store.export_csv(str(out_path), limit=3)
+    assert n == 3
+    lines = out_path.read_text().strip().splitlines()
+    assert len(lines) == 4  # header + 3 rows

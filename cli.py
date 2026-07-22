@@ -106,7 +106,7 @@ def cmd_push_brevo_templates(args: argparse.Namespace) -> None:
 def cmd_export_csv(args: argparse.Namespace) -> None:
     cfg = load_config()
     store = LeadStore(cfg.leads_db_path)
-    n = store.export_csv(args.path)
+    n = store.export_csv(args.path, limit=args.limit)
     print(f"Exported {n} lead(s) to {args.path}")
 
 
@@ -143,8 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=cmd_push_brevo_templates)
 
-    p = sub.add_parser("export-csv", help="Export all leads to a CSV file")
+    p = sub.add_parser("export-csv", help="Export leads to a CSV file")
     p.add_argument("--path", default="data/leads_export.csv")
+    p.add_argument("--limit", type=int, default=None, help="Export only the first N leads (by id)")
     p.set_defaults(func=cmd_export_csv)
 
     return parser

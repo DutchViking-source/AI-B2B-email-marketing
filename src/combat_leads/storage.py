@@ -144,8 +144,8 @@ class LeadStore:
         cur = self._conn.execute("SELECT * FROM leads ORDER BY id")
         return [self._row_to_lead(r) for r in cur.fetchall()]
 
-    def export_csv(self, path: str) -> int:
-        leads = self.all_leads()
+    def export_csv(self, path: str, limit: int | None = None) -> int:
+        leads = self.all_leads()[:limit] if limit else self.all_leads()
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
