@@ -1,0 +1,51 @@
+from combat_leads.models import Lead
+from combat_leads.storage import LeadStore
+
+
+def make_store(tmp_path):
+    return LeadStore(str(tmp_path / "leads.db"))
+
+
+def test_insert_and_count(tmp_path):
+    store = make_store(tmp_path)
+    lead = Lead(gym_name="Gracie Barra Test", niche="bjj", website="https://gb-test.com", place_id="p1")
+    row_id, created = store.upsert_lead(lead)
+    assert created is True
+    assert store.counts_by_status() == {"new": 1}
+    fetched = store.get_by_id(row_id)
+    assert fetched.gym_name == "Gracie Barra Test"
+
+
+def test_dedup_by_place_id(tmp_path):
+    store = make_store(tmp_path)
+    lead1 = Lead(gym_name="Gym A", niche="mma", website="", place_id="dup1")
+    lead2 = Lead(gym_name="Gym A", niche="mma", website="https://gyma.com", email="a@gyma.com", place_id="dup1")
+    id1, created1 = store.upsert_lead(lead1)
+    id2, created2 = store.upsert_lead(lead2)
+    assert created1 is True
+    assert created2 is False
+    assert id1 == id2
+    fetched = store.get_by_id(id1)
+    assert fetched.website == "https://gyma.com"
+    assert fetched.email == "a@gyma.com"
+
+
+def test_update_status(tmp_path):
+    store = make_store(tmp_path)
+    lead = Lead(gym_name="Gym B", niche="boxing", email="b@gymb.com", place_id="p2")
+    row_id, _ = store.upsert_lead(lead)
+    store.update_status(row_id, "emailed_step1", "step1_sent_at")
+    fetched = store.get_by_id(row_id)
+    assert fetched.status == "emailed_step1"
+    assert fetched.step1_sent_at is not None
+
+
+def test_export_csv(tmp_path):
+    store = make_store(tmp_path)
+    store.upsert_lead(Lead(gym_name="Gym C", niche="muay_thai", place_id="p3"))
+    out_path = tmp_path / "out.csv"
+    n = store.export_csv(str(out_path))
+    assert n == 1
+    assert out_path.exists()
+    content = out_path.read_text()
+    assert "Gym C" in content

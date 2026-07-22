@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Command-line entry point for the WarriorWear combat-gym outreach agent.
+
+Examples:
+    python cli.py find-leads --niches bjj,mma,boxing --cities "Miami, FL;Austin, TX"
+    python cli.py stats
+    python cli.py sync-brevo
+    python cli.py send-intro --limit 50
+    python cli.py send-followups
+    python cli.py export-csv --path data/leads_export.csv
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "src"))
+
+from combat_leads.brevo.client import BrevoClient  # noqa: E402
+from combat_leads.brevo.sequencer import OutreachSequencer  # noqa: E402
+from combat_leads.config import load_config  # noqa: E402
+from combat_leads.discovery.google_places import NICHE_QUERIES, GooglePlacesLeadFinder  # noqa: E402
+from combat_leads.enrichment.email_finder import EmailFinder  # noqa: E402
+from combat_leads.pipeline import discover_leads  # noqa: E402
+from combat_leads.storage import LeadStore  # noqa: E402
+
+
+def cmd_find_leads(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    cfg.require_google_places()
+    niches = [n.strip() for n in args.niches.split(",") if n.strip()]
+    unknown = [n for n in niches if n not in NICHE_QUERIES]
+    if unknown:
+        print(f"Unknown niche(s): {unknown}. Valid options: {list(NICHE_QUERIES)}")
+        sys.exit(1)
+    cities = [c.strip() for c in args.cities.split(";") if c.strip()]
+
+    store = LeadStore(cfg.leads_db_path)
+    finder = GooglePlacesLeadFinder(cfg.google_places_api_key)
+    email_finder = EmailFinder()
+    stats = discover_leads(finder, email_finder, store, niches, cities, args.max_per_query)
+    print(f"Places found: {stats['found']} | with email: {stats['with_email']} | new leads saved: {stats['new']}")
+
+
+def cmd_stats(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    store = LeadStore(cfg.leads_db_path)
+    counts = store.counts_by_status()
+    total = sum(counts.values())
+    print(f"Total leads: {total}")
+    for status, n in sorted(counts.items()):
+        print(f"  {status}: {n}")
+
+
+def _make_sequencer(cfg) -> OutreachSequencer:
+    cfg.require_brevo()
+    store = LeadStore(cfg.leads_db_path)
+    brevo = BrevoClient(cfg.brevo_api_key)
+    return OutreachSequencer(
+        brevo=brevo,
+        store=store,
+        sender_name=cfg.sender_name,
+        sender_email=cfg.sender_email,
+        reply_to=cfg.reply_to_email,
+        company_name=cfg.company_name,
+        company_address=cfg.company_address,
+        list_name=cfg.brevo_list_name,
+    )
+
+
+def cmd_sync_brevo(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    n = seq.sync_new_leads_to_brevo(limit=args.limit)
+    print(f"Synced {n} lead(s) to Brevo list '{cfg.brevo_list_name}'.")
+
+
+def cmd_send_intro(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    n = seq.send_intro_batch(limit=args.limit)
+    print(f"Sent intro email to {n} lead(s).")
+
+
+def cmd_send_followups(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    counts = seq.send_due_followups()
+    print(f"Sent follow-up step 2: {counts[2]} | step 3: {counts[3]}")
+
+
+def cmd_export_csv(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    store = LeadStore(cfg.leads_db_path)
+    n = store.export_csv(args.path)
+    print(f"Exported {n} lead(s) to {args.path}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("find-leads", help="Discover gym leads via Google Places")
+    p.add_argument("--niches", required=True, help=f"Comma-separated: {list(NICHE_QUERIES)}")
+    p.add_argument("--cities", required=True, help="Semicolon-separated, e.g. 'Miami, FL;Austin, TX'")
+    p.add_argument("--max-per-query", type=int, default=20)
+    p.set_defaults(func=cmd_find_leads)
+
+    p = sub.add_parser("stats", help="Show lead counts by pipeline status")
+    p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("sync-brevo", help="Push new leads into Brevo as contacts")
+    p.add_argument("--limit", type=int, default=100)
+    p.set_defaults(func=cmd_sync_brevo)
+
+    p = sub.add_parser("send-intro", help="Send the step-1 cold email to synced leads")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=cmd_send_intro)
+
+    p = sub.add_parser("send-followups", help="Send step-2/step-3 follow-ups that are due")
+    p.set_defaults(func=cmd_send_followups)
+
+    p = sub.add_parser("export-csv", help="Export all leads to a CSV file")
+    p.add_argument("--path", default="data/leads_export.csv")
+    p.set_defaults(func=cmd_export_csv)
+
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
