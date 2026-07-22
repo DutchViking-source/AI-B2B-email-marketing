@@ -1,4 +1,11 @@
-"""Drives the 3-step outreach sequence: sync leads to Brevo, send intro + follow-ups."""
+"""Drives the outreach workflow: sync leads to Brevo, send the intro, then
+follow-ups at +3 / +7 / +30 days, weekdays only (no sends on Sat/Sun).
+
+Brevo's public API doesn't expose creating a true multi-step Automation
+workflow with delays (that's dashboard-only), so this class *is* the
+workflow: call send_due_followups once a day (any day, including weekends —
+it simply no-ops on non-weekdays) and it sends whatever has come due.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -7,6 +14,7 @@ from ..models import (
     EMAILED_STEP1,
     EMAILED_STEP2,
     EMAILED_STEP3,
+    EMAILED_STEP4,
     NEW,
     SYNCED,
     UNSUBSCRIBED,
@@ -16,10 +24,15 @@ from ..storage import LeadStore
 from .client import BrevoClient
 from .templates import RENDERERS, STEP_WAIT_DAYS
 
-STEP_STATUS = {1: EMAILED_STEP1, 2: EMAILED_STEP2, 3: EMAILED_STEP3}
-STEP_SENT_FIELD = {1: "step1_sent_at", 2: "step2_sent_at", 3: "step3_sent_at"}
-PREV_STATUS = {2: EMAILED_STEP1, 3: EMAILED_STEP2}
+STEP_STATUS = {1: EMAILED_STEP1, 2: EMAILED_STEP2, 3: EMAILED_STEP3, 4: EMAILED_STEP4}
+STEP_SENT_FIELD = {1: "step1_sent_at", 2: "step2_sent_at", 3: "step3_sent_at", 4: "step4_sent_at"}
+PREV_STATUS = {2: EMAILED_STEP1, 3: EMAILED_STEP2, 4: EMAILED_STEP3}
+FOLLOWUP_STEPS = (2, 3, 4)
 LEAD_ATTRIBUTES = ["GYM_NAME", "NICHE", "CITY", "WEBSITE"]
+
+
+def _is_weekday(dt: datetime) -> bool:
+    return dt.weekday() < 5  # Monday=0 ... Sunday=6
 
 
 class OutreachSequencer:
@@ -82,8 +95,11 @@ class OutreachSequencer:
         )
         self.store.update_status(lead.id, STEP_STATUS[step], STEP_SENT_FIELD[step])
 
-    def send_intro_batch(self, limit: int = 50) -> int:
-        """Send step-1 email to leads that are synced but not yet emailed."""
+    def send_intro_batch(self, limit: int = 50, now: datetime | None = None) -> int:
+        """Send step-1 email to leads that are synced but not yet emailed. Weekdays only."""
+        now = now or datetime.now(timezone.utc)
+        if not _is_weekday(now):
+            return 0
         leads = self.store.get_by_status(SYNCED)[:limit]
         sent = 0
         for lead in leads:
@@ -94,11 +110,17 @@ class OutreachSequencer:
             sent += 1
         return sent
 
-    def send_due_followups(self) -> dict[int, int]:
-        """Send step 2/3 to leads whose wait period has elapsed since the prior step."""
-        sent_counts = {2: 0, 3: 0}
-        now = datetime.now(timezone.utc)
-        for step in (2, 3):
+    def send_due_followups(self, now: datetime | None = None) -> dict[int, int]:
+        """Send step 2 (+3d), 3 (+7d), 4 (+30d) once each wait period has elapsed.
+
+        Safe to call every day, including weekends: it's a no-op on Sat/Sun,
+        so anything due over the weekend simply goes out the next weekday.
+        """
+        now = now or datetime.now(timezone.utc)
+        sent_counts = {step: 0 for step in FOLLOWUP_STEPS}
+        if not _is_weekday(now):
+            return sent_counts
+        for step in FOLLOWUP_STEPS:
             wait_days = STEP_WAIT_DAYS[step]
             candidates = self.store.get_by_status(PREV_STATUS[step])
             prior_field = STEP_SENT_FIELD[step - 1]

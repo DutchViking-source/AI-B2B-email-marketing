@@ -13,9 +13,11 @@ Muay Thai, boxing, kickboxing, K-1, grappling, and combat sports gyms.
 3. **Store** — dedupes and tracks every lead's pipeline status in a local
    SQLite database (`data/leads.db`).
 4. **Sync** — pushes qualified leads into Brevo as contacts on a dedicated list.
-5. **Outreach** — sends a 3-step cold email sequence via Brevo's transactional
-   API: intro → follow-up (day 3) → break-up email (day 10), automatically
-   skipping anyone Brevo has flagged as unsubscribed/bounced.
+5. **Outreach** — sends a 4-step cold email sequence via Brevo's transactional
+   API, reusing the design of the live "WarriorWear B2B" Brevo campaign:
+   intro → follow-up (+3 days) → follow-up (+7 days) → break-up email
+   (+30 days). Weekdays only, and it automatically skips anyone Brevo has
+   flagged as unsubscribed/bounced.
 
 See [`docs/SETUP.md`](docs/SETUP.md) for installation, configuration, and the
 full command reference.

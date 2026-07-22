@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS leads (
     step1_sent_at TEXT,
     step2_sent_at TEXT,
     step3_sent_at TEXT,
+    step4_sent_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -37,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
 COLUMNS = [
     "gym_name", "niche", "city", "state", "country", "address", "phone",
     "website", "email", "email_source", "place_id", "status",
-    "step1_sent_at", "step2_sent_at", "step3_sent_at", "created_at", "updated_at",
+    "step1_sent_at", "step2_sent_at", "step3_sent_at", "step4_sent_at", "created_at", "updated_at",
 ]
 
 
@@ -162,6 +163,7 @@ class LeadStore:
             step1_sent_at=row["step1_sent_at"],
             step2_sent_at=row["step2_sent_at"],
             step3_sent_at=row["step3_sent_at"],
+            step4_sent_at=row["step4_sent_at"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )

@@ -1,0 +1,25 @@
+from combat_leads.brevo.templates import RENDERERS
+from combat_leads.models import Lead
+
+
+def make_lead():
+    return Lead(gym_name="Apex BJJ", niche="bjj", email="owner@apexbjj.com")
+
+
+def test_step1_personalizes_and_has_no_leftover_token():
+    lead = make_lead()
+    subject, html, text = RENDERERS[1](lead, "WarriorWear", "Some Address")
+    assert "Apex BJJ" in html
+    assert "@@GYM_NAME@@" not in html
+    assert "Apex BJJ" in text
+    assert subject
+
+
+def test_followup_steps_mention_gym_name_and_share_branding():
+    lead = make_lead()
+    for step in (2, 3, 4):
+        subject, html, text = RENDERERS[step](lead, "WarriorWear", "Some Address")
+        assert "Apex BJJ" in subject or "Apex BJJ" in html
+        assert "WARRIOR WEAR" in html
+        assert "Niels Björnsson" in html
+        assert "calendly.com" in html

@@ -87,7 +87,10 @@ def cmd_send_followups(args: argparse.Namespace) -> None:
     cfg = load_config()
     seq = _make_sequencer(cfg)
     counts = seq.send_due_followups()
-    print(f"Sent follow-up step 2: {counts[2]} | step 3: {counts[3]}")
+    print(
+        f"Sent follow-up step 2 (+3d): {counts[2]} | step 3 (+7d): {counts[3]} | "
+        f"step 4 (+30d): {counts[4]}"
+    )
 
 
 def cmd_export_csv(args: argparse.Namespace) -> None:
@@ -118,7 +121,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=50)
     p.set_defaults(func=cmd_send_intro)
 
-    p = sub.add_parser("send-followups", help="Send step-2/step-3 follow-ups that are due")
+    p = sub.add_parser(
+        "send-followups",
+        help="Send step-2/3/4 follow-ups (+3d/+7d/+30d, weekdays only) that are due",
+    )
     p.set_defaults(func=cmd_send_followups)
 
     p = sub.add_parser("export-csv", help="Export all leads to a CSV file")
