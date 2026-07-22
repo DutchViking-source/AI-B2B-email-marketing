@@ -48,7 +48,17 @@ class LeadStore:
         self._conn = sqlite3.connect(db_path)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
+        self._migrate_missing_columns()
         self._conn.commit()
+
+    def _migrate_missing_columns(self) -> None:
+        """CREATE TABLE IF NOT EXISTS won't add columns to a table that predates
+        them, so backfill any COLUMNS entry missing from an older leads.db.
+        """
+        existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(leads)")}
+        for col in COLUMNS:
+            if col not in existing:
+                self._conn.execute(f"ALTER TABLE leads ADD COLUMN {col} TEXT")
 
     def close(self) -> None:
         self._conn.close()

@@ -1,9 +1,37 @@
+import sqlite3
+
 from combat_leads.models import Lead
 from combat_leads.storage import LeadStore
 
 
 def make_store(tmp_path):
     return LeadStore(str(tmp_path / "leads.db"))
+
+
+def test_migrates_old_schema_missing_step4_column(tmp_path):
+    db_path = str(tmp_path / "old.db")
+    # Simulate a leads.db created before step4_sent_at existed.
+    conn = sqlite3.connect(db_path)
+    conn.execute("""
+        CREATE TABLE leads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            gym_name TEXT NOT NULL,
+            niche TEXT NOT NULL,
+            city TEXT, state TEXT, country TEXT, address TEXT, phone TEXT,
+            website TEXT, email TEXT, email_source TEXT, place_id TEXT,
+            status TEXT NOT NULL DEFAULT 'new',
+            step1_sent_at TEXT, step2_sent_at TEXT, step3_sent_at TEXT,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+    store = LeadStore(db_path)  # should migrate, not raise
+    lead = Lead(gym_name="Old Schema Gym", niche="mma", place_id="p-old")
+    row_id, created = store.upsert_lead(lead)
+    assert created is True
+    assert store.get_by_id(row_id).step4_sent_at is None
 
 
 def test_insert_and_count(tmp_path):
