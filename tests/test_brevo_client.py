@@ -77,6 +77,43 @@ def test_ensure_contact_attributes_creates_only_missing():
     assert create_mock.call_count == 1
 
 
+def test_create_or_update_template_creates_when_missing():
+    client = BrevoClient("k")
+    with requests_mock.Mocker() as m:
+        m.get("https://api.brevo.com/v3/smtp/templates?limit=50", json={"templates": []})
+        create_mock = m.post("https://api.brevo.com/v3/smtp/templates", json={"id": 42})
+        tid = client.create_or_update_template(
+            name="Combat Gym Outreach - Step 1 Intro",
+            subject="Hi {{contact.GYM_NAME}}",
+            html_content="<p>hi</p>",
+            sender_name="WarriorWear",
+            sender_email="contact@warriorwearfighter.com",
+        )
+    assert tid == 42
+    assert create_mock.called
+    sent = create_mock.last_request.json()
+    assert sent["templateName"] == "Combat Gym Outreach - Step 1 Intro"
+
+
+def test_create_or_update_template_updates_existing():
+    client = BrevoClient("k")
+    with requests_mock.Mocker() as m:
+        m.get(
+            "https://api.brevo.com/v3/smtp/templates?limit=50",
+            json={"templates": [{"id": 7, "name": "Combat Gym Outreach - Step 1 Intro"}]},
+        )
+        put_mock = m.put("https://api.brevo.com/v3/smtp/templates/7", json={})
+        tid = client.create_or_update_template(
+            name="Combat Gym Outreach - Step 1 Intro",
+            subject="Hi again",
+            html_content="<p>hi</p>",
+            sender_name="WarriorWear",
+            sender_email="contact@warriorwearfighter.com",
+        )
+    assert tid == 7
+    assert put_mock.called
+
+
 def test_get_contact_returns_none_on_404():
     client = BrevoClient("k")
     with requests_mock.Mocker() as m:

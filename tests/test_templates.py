@@ -1,4 +1,4 @@
-from combat_leads.brevo.templates import RENDERERS
+from combat_leads.brevo.templates import RENDERERS, TEMPLATE_NAMES, render_for_brevo_template
 from combat_leads.models import Lead
 
 
@@ -23,3 +23,10 @@ def test_followup_steps_mention_gym_name_and_share_branding():
         assert "WARRIOR WEAR" in html
         assert "Niels Björnsson" in html
         assert "calendly.com" in html
+
+
+def test_render_for_brevo_template_uses_merge_tag_not_literal_name():
+    for step in (1, 2, 3, 4):
+        subject, html = render_for_brevo_template(step, "WarriorWear")
+        assert "{{ contact.GYM_NAME" in subject or "{{ contact.GYM_NAME" in html
+        assert step in TEMPLATE_NAMES

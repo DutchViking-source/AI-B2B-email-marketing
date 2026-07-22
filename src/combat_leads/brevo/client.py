@@ -96,6 +96,40 @@ class BrevoClient:
                     return True
         return False
 
+    def list_templates(self) -> list[dict]:
+        return self._request("GET", "/smtp/templates?limit=50").get("templates", [])
+
+    def create_or_update_template(
+        self,
+        name: str,
+        subject: str,
+        html_content: str,
+        sender_name: str,
+        sender_email: str,
+        reply_to: str | None = None,
+    ) -> int:
+        """Create a Brevo email template, or update it in place if one with this
+        name already exists. These show up under Brevo's Templates library and
+        can be picked directly inside an Automation workflow's "Send Email" step.
+        """
+        payload = {
+            "templateName": name,
+            "subject": subject,
+            "sender": {"name": sender_name, "email": sender_email},
+            "htmlContent": html_content,
+            "isActive": True,
+        }
+        if reply_to:
+            payload["replyTo"] = reply_to
+
+        for tpl in self.list_templates():
+            if tpl["name"] == name:
+                self._request("PUT", f"/smtp/templates/{tpl['id']}", json=payload)
+                return tpl["id"]
+
+        result = self._request("POST", "/smtp/templates", json=payload)
+        return result["id"]
+
     def send_transactional_email(
         self,
         to_email: str,

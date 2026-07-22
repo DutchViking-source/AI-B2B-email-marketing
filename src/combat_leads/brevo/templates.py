@@ -289,3 +289,25 @@ def render_step4(lead: Lead, company_name: str, company_address: str) -> tuple[s
 
 
 RENDERERS = {1: render_step1, 2: render_step2, 3: render_step3, 4: render_step4}
+
+# --- Support for pushing these designs into Brevo as native Templates ---
+# so they can be dropped straight into a Brevo Automation workflow's
+# "Send Email" step, personalized via Brevo's own contact merge tag instead
+# of our Python-side substitution.
+GYM_MERGE_TAG = "{{ contact.GYM_NAME | default : 'your gym' }}"
+
+TEMPLATE_NAMES = {
+    1: "Combat Gym Outreach - Step 1 Intro",
+    2: "Combat Gym Outreach - Step 2 Follow-up (+3 days)",
+    3: "Combat Gym Outreach - Step 3 Follow-up (+7 days)",
+    4: "Combat Gym Outreach - Step 4 Break-up (+30 days)",
+}
+
+
+def render_for_brevo_template(step: int, company_name: str) -> tuple[str, str]:
+    """Same copy/design as render_stepN, but with the gym name as a Brevo merge
+    tag rather than a literal string — for saving as a reusable Brevo Template.
+    """
+    merge_lead = Lead(gym_name=GYM_MERGE_TAG, niche="")
+    subject, html, _text = RENDERERS[step](merge_lead, company_name, "")
+    return subject, html

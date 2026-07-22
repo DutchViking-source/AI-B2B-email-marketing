@@ -93,6 +93,16 @@ def cmd_send_followups(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_push_brevo_templates(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    template_ids = seq.push_templates_to_brevo()
+    print("Pushed templates to Brevo (Campaigns > Templates):")
+    for step, tid in sorted(template_ids.items()):
+        print(f"  step {step}: template id {tid}")
+    print("Pick these by name inside your Automation workflow's 'Send Email' steps.")
+
+
 def cmd_export_csv(args: argparse.Namespace) -> None:
     cfg = load_config()
     store = LeadStore(cfg.leads_db_path)
@@ -126,6 +136,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Send step-2/3/4 follow-ups (+3d/+7d/+30d, weekdays only) that are due",
     )
     p.set_defaults(func=cmd_send_followups)
+
+    p = sub.add_parser(
+        "push-brevo-templates",
+        help="Publish the 4 step designs as Brevo Templates for use in a native Automation workflow",
+    )
+    p.set_defaults(func=cmd_push_brevo_templates)
 
     p = sub.add_parser("export-csv", help="Export all leads to a CSV file")
     p.add_argument("--path", default="data/leads_export.csv")

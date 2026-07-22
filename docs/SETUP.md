@@ -74,6 +74,42 @@ one consistent series. All of this lives in
 redesign the WarriorWear B2B campaign in Brevo later, re-export its HTML and
 swap it into `STEP1_HTML` (keep the `@@GYM_NAME@@` token for personalization).
 
+## 6. Alternative: build the workflow natively in Brevo instead
+
+If you'd rather have the actual delay/wait logic live inside Brevo's own
+Automation editor (dashboard: Automation → Workflows) instead of relying on
+the `send-followups` cron job, run:
+
+```bash
+python cli.py push-brevo-templates
+```
+
+This publishes all 4 step designs as Brevo **Templates** (Campaigns →
+Templates), personalized with Brevo's own `{{ contact.GYM_NAME }}` merge tag
+(populated automatically from the `GYM_NAME` attribute `sync-brevo` already
+sets on each contact) instead of our own Python substitution — no code needed
+to keep them personalized. Named:
+
+- `Combat Gym Outreach - Step 1 Intro`
+- `Combat Gym Outreach - Step 2 Follow-up (+3 days)`
+- `Combat Gym Outreach - Step 3 Follow-up (+7 days)`
+- `Combat Gym Outreach - Step 4 Break-up (+30 days)`
+
+Then in Brevo: create a workflow triggered by "Contact added to list →
+Combat Gym Leads", add a "Send Email" step and pick the Step 1 template, add
+a delay/wait step, add another "Send Email" step and pick Step 2, and so on
+for steps 3 and 4. Re-run `push-brevo-templates` any time you edit the copy
+in `templates.py` — it updates the same templates in place (matched by name)
+rather than creating duplicates.
+
+Two things to check yourself in the Brevo editor, since they aren't
+controllable via the API: whether your plan's delay/wait step supports a
+"business days only" option (so the +3/+7/+30 day waits skip weekends the
+same way `send-followups` does), and whether Automation workflows are
+included on your current plan/contact tier at all. If either isn't
+available, the `send-followups` cron approach above already handles both
+correctly and works regardless of plan.
+
 ## Notes & limits
 
 - **Email discovery is free but heuristic**: it scrapes each gym's site for a

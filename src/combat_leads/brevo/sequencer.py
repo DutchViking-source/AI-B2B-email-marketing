@@ -22,7 +22,7 @@ from ..models import (
 )
 from ..storage import LeadStore
 from .client import BrevoClient
-from .templates import RENDERERS, STEP_WAIT_DAYS
+from .templates import RENDERERS, STEP_WAIT_DAYS, TEMPLATE_NAMES, render_for_brevo_template
 
 STEP_STATUS = {1: EMAILED_STEP1, 2: EMAILED_STEP2, 3: EMAILED_STEP3, 4: EMAILED_STEP4}
 STEP_SENT_FIELD = {1: "step1_sent_at", 2: "step2_sent_at", 3: "step3_sent_at", 4: "step4_sent_at"}
@@ -54,6 +54,24 @@ class OutreachSequencer:
         if self._list_id is None:
             self._list_id = self.brevo.get_or_create_list(self.list_name)
         return self._list_id
+
+    def push_templates_to_brevo(self) -> dict[int, int]:
+        """Publish all 4 steps as Brevo Templates (personalized via Brevo's own
+        {{ contact.GYM_NAME }} merge tag) so they can be picked directly inside
+        a native Brevo Automation workflow's "Send Email" step.
+        """
+        template_ids = {}
+        for step, name in TEMPLATE_NAMES.items():
+            subject, html = render_for_brevo_template(step, self.company_name)
+            template_ids[step] = self.brevo.create_or_update_template(
+                name=name,
+                subject=subject,
+                html_content=html,
+                sender_name=self.sender_name,
+                sender_email=self.sender_email,
+                reply_to=self.reply_to,
+            )
+        return template_ids
 
     def sync_new_leads_to_brevo(self, limit: int = 100) -> int:
         """Create/update Brevo contacts for leads with a validated email, mark them 'synced'."""
