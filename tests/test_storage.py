@@ -88,3 +88,28 @@ def test_export_csv_respects_limit(tmp_path):
     assert n == 3
     lines = out_path.read_text().strip().splitlines()
     assert len(lines) == 4  # header + 3 rows
+
+
+def test_next_unsearched_cities_skips_marked_ones(tmp_path):
+    store = make_store(tmp_path)
+    master = ["Miami, FL", "Austin, TX", "Denver, CO", "Seattle, WA"]
+    store.mark_city_searched("Miami, FL")
+    store.mark_city_searched("Austin, TX")
+
+    next_cities = store.next_unsearched_cities(master, count=2)
+    assert next_cities == ["Denver, CO", "Seattle, WA"]
+
+
+def test_next_unsearched_cities_empty_when_exhausted(tmp_path):
+    store = make_store(tmp_path)
+    master = ["Miami, FL", "Austin, TX"]
+    for city in master:
+        store.mark_city_searched(city)
+    assert store.next_unsearched_cities(master, count=5) == []
+
+
+def test_mark_city_searched_is_idempotent(tmp_path):
+    store = make_store(tmp_path)
+    store.mark_city_searched("Miami, FL")
+    store.mark_city_searched("Miami, FL")
+    assert store.searched_cities() == {"Miami, FL"}

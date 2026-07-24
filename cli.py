@@ -8,6 +8,11 @@ Examples:
     python cli.py send-intro --limit 50
     python cli.py send-followups
     python cli.py export-csv --path data/leads_export.csv
+
+    # Run once to mark cities already covered by earlier ad-hoc runs, then put
+    # daily-run on a daily cron for automatic ongoing lead discovery:
+    python cli.py seed-searched-cities
+    python cli.py daily-run
 """
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent / "src"))
 from combat_leads.brevo.client import BrevoClient  # noqa: E402
 from combat_leads.brevo.sequencer import OutreachSequencer  # noqa: E402
 from combat_leads.config import load_config  # noqa: E402
+from combat_leads.discovery.city_list import ALREADY_COVERED, US_METRO_CITIES  # noqa: E402
 from combat_leads.discovery.google_places import NICHE_QUERIES, GooglePlacesLeadFinder  # noqa: E402
 from combat_leads.enrichment.email_finder import EmailFinder  # noqa: E402
 from combat_leads.pipeline import discover_leads  # noqa: E402
@@ -103,6 +109,50 @@ def cmd_push_brevo_templates(args: argparse.Namespace) -> None:
     print("Pick these by name inside your Automation workflow's 'Send Email' steps.")
 
 
+def cmd_seed_searched_cities(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    store = LeadStore(cfg.leads_db_path)
+    for city in ALREADY_COVERED:
+        store.mark_city_searched(city)
+    print(f"Marked {len(ALREADY_COVERED)} already-covered cities as searched: {ALREADY_COVERED}")
+
+
+def cmd_daily_run(args: argparse.Namespace) -> None:
+    """One command for a daily cron: search the next few unsearched cities,
+    then sync anything new straight into Brevo. Safe to run every day —
+    each city is only ever searched once thanks to the rotation queue.
+    """
+    cfg = load_config()
+    cfg.require_google_places()
+    store = LeadStore(cfg.leads_db_path)
+
+    cities = store.next_unsearched_cities(US_METRO_CITIES, args.cities_per_run)
+    if not cities:
+        print(
+            "City rotation exhausted — every city in US_METRO_CITIES has been "
+            "searched. Add more to src/combat_leads/discovery/city_list.py to continue."
+        )
+        return
+
+    niches = [n.strip() for n in args.niches.split(",") if n.strip()]
+    finder = GooglePlacesLeadFinder(cfg.google_places_api_key)
+    email_finder = EmailFinder()
+    stats = discover_leads(finder, email_finder, store, niches, cities, args.max_per_query)
+    for city in cities:
+        store.mark_city_searched(city)
+    print(
+        f"Searched {cities}: found {stats['found']}, with email {stats['with_email']}, "
+        f"new {stats['new']}"
+    )
+
+    if cfg.brevo_api_key and cfg.sender_email:
+        seq = _make_sequencer(cfg)
+        synced = seq.sync_new_leads_to_brevo(limit=1000)
+        print(f"Synced {synced} new lead(s) to Brevo list '{cfg.brevo_list_name}'.")
+    else:
+        print("Skipped Brevo sync: BREVO_API_KEY/SENDER_EMAIL not set in .env.")
+
+
 def cmd_export_csv(args: argparse.Namespace) -> None:
     cfg = load_config()
     store = LeadStore(cfg.leads_db_path)
@@ -142,6 +192,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Publish the 4 step designs as Brevo Templates for use in a native Automation workflow",
     )
     p.set_defaults(func=cmd_push_brevo_templates)
+
+    p = sub.add_parser(
+        "seed-searched-cities",
+        help="One-time: mark cities already covered by past ad-hoc find-leads runs as done",
+    )
+    p.set_defaults(func=cmd_seed_searched_cities)
+
+    p = sub.add_parser(
+        "daily-run",
+        help="Search the next unsearched cities in rotation, then sync new leads to Brevo",
+    )
+    p.add_argument("--cities-per-run", type=int, default=2)
+    p.add_argument("--niches", default=",".join(NICHE_QUERIES), help=f"Comma-separated: {list(NICHE_QUERIES)}")
+    p.add_argument("--max-per-query", type=int, default=6)
+    p.set_defaults(func=cmd_daily_run)
 
     p = sub.add_parser("export-csv", help="Export leads to a CSV file")
     p.add_argument("--path", default="data/leads_export.csv")

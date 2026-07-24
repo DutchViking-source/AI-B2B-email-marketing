@@ -33,6 +33,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_place_id ON leads(place_id) WHERE pl
 CREATE INDEX IF NOT EXISTS idx_leads_website ON leads(website);
 CREATE INDEX IF NOT EXISTS idx_leads_email ON leads(email);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
+
+CREATE TABLE IF NOT EXISTS searched_cities (
+    city TEXT PRIMARY KEY,
+    searched_at TEXT NOT NULL
+);
 """
 
 COLUMNS = [
@@ -153,6 +158,24 @@ class LeadStore:
             for lead in leads:
                 writer.writerow([lead.id, *[getattr(lead, c) for c in COLUMNS]])
         return len(leads)
+
+    def searched_cities(self) -> set[str]:
+        cur = self._conn.execute("SELECT city FROM searched_cities")
+        return {r["city"] for r in cur.fetchall()}
+
+    def mark_city_searched(self, city: str) -> None:
+        self._conn.execute(
+            "INSERT OR IGNORE INTO searched_cities (city, searched_at) VALUES (?, ?)",
+            (city, utcnow()),
+        )
+        self._conn.commit()
+
+    def next_unsearched_cities(self, master_list: list[str], count: int) -> list[str]:
+        """Returns the next `count` cities from master_list not yet marked searched,
+        preserving master_list order. Empty once the whole list has been covered.
+        """
+        done = self.searched_cities()
+        return [c for c in master_list if c not in done][:count]
 
     @staticmethod
     def _row_to_lead(row: sqlite3.Row) -> Lead:
