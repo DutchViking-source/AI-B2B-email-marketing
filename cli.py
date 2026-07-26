@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent / "src"))
 from combat_leads.brevo.client import BrevoClient  # noqa: E402
 from combat_leads.brevo.sequencer import OutreachSequencer  # noqa: E402
 from combat_leads.config import load_config  # noqa: E402
-from combat_leads.discovery.city_list import ALREADY_COVERED, US_METRO_CITIES  # noqa: E402
+from combat_leads.discovery.city_list import ALREADY_COVERED, ROTATION_CITIES  # noqa: E402
 from combat_leads.discovery.google_places import NICHE_QUERIES, GooglePlacesLeadFinder  # noqa: E402
 from combat_leads.enrichment.email_finder import EmailFinder  # noqa: E402
 from combat_leads.pipeline import discover_leads  # noqa: E402
@@ -126,10 +126,10 @@ def cmd_daily_run(args: argparse.Namespace) -> None:
     cfg.require_google_places()
     store = LeadStore(cfg.leads_db_path)
 
-    cities = store.next_unsearched_cities(US_METRO_CITIES, args.cities_per_run)
+    cities = store.next_unsearched_cities(ROTATION_CITIES, args.cities_per_run)
     if not cities:
         print(
-            "City rotation exhausted — every city in US_METRO_CITIES has been "
+            "City rotation exhausted — every city in ROTATION_CITIES has been "
             "searched. Add more to src/combat_leads/discovery/city_list.py to continue."
         )
         return
@@ -203,7 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
         "daily-run",
         help="Search the next unsearched cities in rotation, then sync new leads to Brevo",
     )
-    p.add_argument("--cities-per-run", type=int, default=6)
+    p.add_argument("--cities-per-run", type=int, default=8)
     p.add_argument("--niches", default=",".join(NICHE_QUERIES), help=f"Comma-separated: {list(NICHE_QUERIES)}")
     p.add_argument("--max-per-query", type=int, default=6)
     p.set_defaults(func=cmd_daily_run)

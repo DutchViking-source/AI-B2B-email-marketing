@@ -1,10 +1,71 @@
-"""Rotation queue of US metros to search over time, largest population first.
+"""Rotation queue of cities to search over time, EU-focused (matches WarriorWear's
+home market in Luxembourg), with US metros kept as a fallback once EU is exhausted.
 
 Cities already searched via ad-hoc runs before this rotation existed are
 pre-seeded as done in LeadStore (see cli.py cmd_seed_searched_cities), so the
 daily job starts from the next untouched city instead of re-scraping them.
 """
 from __future__ import annotations
+
+EU_METRO_CITIES = [
+    "London, United Kingdom",
+    "Paris, France",
+    "Berlin, Germany",
+    "Madrid, Spain",
+    "Rome, Italy",
+    "Amsterdam, Netherlands",
+    "Brussels, Belgium",
+    "Luxembourg City, Luxembourg",
+    "Vienna, Austria",
+    "Zurich, Switzerland",
+    "Geneva, Switzerland",
+    "Munich, Germany",
+    "Hamburg, Germany",
+    "Cologne, Germany",
+    "Frankfurt, Germany",
+    "Stuttgart, Germany",
+    "Dusseldorf, Germany",
+    "Barcelona, Spain",
+    "Valencia, Spain",
+    "Seville, Spain",
+    "Zaragoza, Spain",
+    "Milan, Italy",
+    "Naples, Italy",
+    "Turin, Italy",
+    "Bologna, Italy",
+    "Lyon, France",
+    "Marseille, France",
+    "Toulouse, France",
+    "Nice, France",
+    "Rotterdam, Netherlands",
+    "The Hague, Netherlands",
+    "Antwerp, Belgium",
+    "Ghent, Belgium",
+    "Lisbon, Portugal",
+    "Porto, Portugal",
+    "Warsaw, Poland",
+    "Krakow, Poland",
+    "Wroclaw, Poland",
+    "Prague, Czech Republic",
+    "Brno, Czech Republic",
+    "Budapest, Hungary",
+    "Bucharest, Romania",
+    "Athens, Greece",
+    "Thessaloniki, Greece",
+    "Stockholm, Sweden",
+    "Gothenburg, Sweden",
+    "Oslo, Norway",
+    "Copenhagen, Denmark",
+    "Helsinki, Finland",
+    "Dublin, Ireland",
+    "Edinburgh, United Kingdom",
+    "Glasgow, United Kingdom",
+    "Manchester, United Kingdom",
+    "Birmingham, United Kingdom",
+    "Leeds, United Kingdom",
+    "Liverpool, United Kingdom",
+    "Bristol, United Kingdom",
+]
 
 US_METRO_CITIES = [
     "Miami, FL",
@@ -58,6 +119,9 @@ US_METRO_CITIES = [
     "Cleveland, OH",
     "Honolulu, HI",
 ]
+
+# EU cities first (current focus); US metros act as a fallback once EU is exhausted.
+ROTATION_CITIES = EU_METRO_CITIES + US_METRO_CITIES
 
 # Cities already covered by ad-hoc find-leads runs before the daily rotation existed.
 ALREADY_COVERED = ["Miami, FL", "Los Angeles, CA", "New York, NY", "Chicago, IL", "Houston, TX"]
