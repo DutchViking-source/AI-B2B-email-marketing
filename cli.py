@@ -203,7 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
         "daily-run",
         help="Search the next unsearched cities in rotation, then sync new leads to Brevo",
     )
-    p.add_argument("--cities-per-run", type=int, default=3)
+    p.add_argument("--cities-per-run", type=int, default=6)
     p.add_argument("--niches", default=",".join(NICHE_QUERIES), help=f"Comma-separated: {list(NICHE_QUERIES)}")
     p.add_argument("--max-per-query", type=int, default=6)
     p.set_defaults(func=cmd_daily_run)
