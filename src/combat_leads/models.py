@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 NEW = "new"
 SYNCED = "synced"  # created/updated as a Brevo contact
+INVALID_EMAIL = "invalid_email"  # Brevo rejected the address; excluded from future sync attempts
 EMAILED_STEP1 = "emailed_step1"
 EMAILED_STEP2 = "emailed_step2"
 EMAILED_STEP3 = "emailed_step3"
@@ -14,7 +15,7 @@ EMAILED_STEP4 = "emailed_step4"
 UNSUBSCRIBED = "unsubscribed"
 BOUNCED = "bounced"
 
-TERMINAL_STATUSES = {UNSUBSCRIBED, BOUNCED}
+TERMINAL_STATUSES = {UNSUBSCRIBED, BOUNCED, INVALID_EMAIL}
 
 
 def utcnow() -> str:

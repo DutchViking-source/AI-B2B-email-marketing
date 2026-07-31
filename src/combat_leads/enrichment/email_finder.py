@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -57,7 +57,7 @@ class EmailFinder:
         for a in soup.find_all("a", href=True):
             href = a["href"]
             if href.lower().startswith("mailto:"):
-                addr = href[7:].split("?", 1)[0]
+                addr = unquote(href[7:].split("?", 1)[0]).strip()
                 found.add(addr)
         # Fallback: scan the raw text for anything email-shaped too.
         for match in re.findall(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", html):

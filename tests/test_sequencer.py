@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
+from combat_leads.brevo.client import BrevoAPIError
 from combat_leads.brevo.sequencer import OutreachSequencer
-from combat_leads.models import EMAILED_STEP1, EMAILED_STEP2, Lead
+from combat_leads.models import EMAILED_STEP1, EMAILED_STEP2, INVALID_EMAIL, SYNCED, Lead
 from combat_leads.storage import LeadStore
 
 
@@ -9,6 +10,7 @@ class FakeBrevo:
     def __init__(self):
         self.sent = []
         self.suppressed_emails = set()
+        self.rejected_emails = set()
 
     def get_or_create_list(self, name):
         return 1
@@ -17,6 +19,8 @@ class FakeBrevo:
         pass
 
     def upsert_contact(self, email, attributes=None, list_ids=None):
+        if email in self.rejected_emails:
+            raise BrevoAPIError(400, '{"code":"invalid_parameter","message":"Invalid email address"}')
         return {}
 
     def is_suppressed(self, email):
@@ -94,3 +98,20 @@ def test_suppressed_lead_is_marked_unsubscribed_not_sent(tmp_path):
     assert sent == 0
     assert store.get_by_id(row_id).status == "unsubscribed"
     assert brevo.sent == []
+
+
+def test_sync_skips_invalid_email_without_blocking_rest_of_batch(tmp_path):
+    seq, store, brevo = make_sequencer(tmp_path)
+    bad_id, _ = store.upsert_lead(
+        Lead(gym_name="Bad Gym", niche="mma", email="%20bad@gym.com", place_id="p4")
+    )
+    good_id, _ = store.upsert_lead(
+        Lead(gym_name="Good Gym", niche="mma", email="good@gym.com", place_id="p5")
+    )
+    brevo.rejected_emails.add("%20bad@gym.com")
+
+    synced = seq.sync_new_leads_to_brevo(progress=lambda msg: None)
+
+    assert synced == 1
+    assert store.get_by_id(bad_id).status == INVALID_EMAIL
+    assert store.get_by_id(good_id).status == SYNCED

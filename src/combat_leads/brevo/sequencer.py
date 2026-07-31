@@ -15,13 +15,14 @@ from ..models import (
     EMAILED_STEP2,
     EMAILED_STEP3,
     EMAILED_STEP4,
+    INVALID_EMAIL,
     NEW,
     SYNCED,
     UNSUBSCRIBED,
     Lead,
 )
 from ..storage import LeadStore
-from .client import BrevoClient
+from .client import BrevoAPIError, BrevoClient
 from .templates import RENDERERS, STEP_WAIT_DAYS, TEMPLATE_NAMES, render_for_brevo_template
 
 STEP_STATUS = {1: EMAILED_STEP1, 2: EMAILED_STEP2, 3: EMAILED_STEP3, 4: EMAILED_STEP4}
@@ -73,8 +74,12 @@ class OutreachSequencer:
             )
         return template_ids
 
-    def sync_new_leads_to_brevo(self, limit: int = 100) -> int:
-        """Create/update Brevo contacts for leads with a validated email, mark them 'synced'."""
+    def sync_new_leads_to_brevo(self, limit: int = 100, progress=print) -> int:
+        """Create/update Brevo contacts for leads with a validated email, mark them 'synced'.
+
+        A lead whose email Brevo itself rejects (400 invalid_parameter) is marked
+        'invalid_email' and skipped, so one bad address can't block the rest of the batch.
+        """
         if not self._attributes_ensured:
             self.brevo.ensure_contact_attributes(LEAD_ATTRIBUTES)
             self._attributes_ensured = True
@@ -83,16 +88,23 @@ class OutreachSequencer:
         for lead in leads:
             if not lead.email:
                 continue
-            self.brevo.upsert_contact(
-                lead.email,
-                attributes={
-                    "GYM_NAME": lead.gym_name,
-                    "NICHE": lead.niche,
-                    "CITY": lead.city,
-                    "WEBSITE": lead.website,
-                },
-                list_ids=[self._list_id_cached()],
-            )
+            try:
+                self.brevo.upsert_contact(
+                    lead.email,
+                    attributes={
+                        "GYM_NAME": lead.gym_name,
+                        "NICHE": lead.niche,
+                        "CITY": lead.city,
+                        "WEBSITE": lead.website,
+                    },
+                    list_ids=[self._list_id_cached()],
+                )
+            except BrevoAPIError as e:
+                if e.status_code == 400:
+                    progress(f"Skipping lead {lead.id} ({lead.email!r}): Brevo rejected it as invalid — {e}")
+                    self.store.update_status(lead.id, INVALID_EMAIL)
+                    continue
+                raise
             self.store.update_status(lead.id, SYNCED)
             synced += 1
         return synced

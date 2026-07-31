@@ -54,3 +54,15 @@ def test_no_website_returns_empty():
     finder = EmailFinder()
     email, source = finder.find("")
     assert (email, source) == ("", "")
+
+
+def test_strips_url_encoded_junk_from_mailto():
+    with requests_mock.Mocker() as m:
+        m.get(
+            "https://gym4.com/",
+            text='<html><body><a href="mailto:%20redbasement@web.de">Email us</a></body></html>',
+        )
+        finder = EmailFinder()
+        email, source = finder.find("https://gym4.com")
+    assert email == "redbasement@web.de"
+    assert source == "found"
