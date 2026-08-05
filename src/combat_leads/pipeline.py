@@ -16,15 +16,25 @@ def discover_leads(
     cities: list[str],
     max_per_query: int = 20,
     progress=print,
-) -> dict[str, int]:
+    max_new: int | None = None,
+) -> tuple[dict[str, int], list[str]]:
     """Runs Places search for every (niche, city) pair and stores validated leads.
 
-    Returns counts: {"found": N, "with_email": N, "new": N}.
+    Cities are processed one at a time, each fully (every niche) before moving
+    to the next, so a city is never left partially searched. If max_new is
+    set, no new city is started once that many new leads have been stored.
+
+    Returns (stats, processed_cities) where stats is
+    {"found": N, "with_email": N, "new": N} and processed_cities is the subset
+    of `cities` that was actually (fully) searched this run.
     """
     stats = {"found": 0, "with_email": 0, "new": 0}
-    for niche in niches:
-        query = NICHE_QUERIES.get(niche, niche)
-        for city in cities:
+    processed_cities = []
+    for city in cities:
+        if max_new is not None and stats["new"] >= max_new:
+            break
+        for niche in niches:
+            query = NICHE_QUERIES.get(niche, niche)
             progress(f"Searching '{query}' in {city}...")
             places = finder.search(query, city, max_results=max_per_query)
             for place in places:
@@ -52,4 +62,5 @@ def discover_leads(
                 _, created = store.upsert_lead(lead)
                 if created:
                     stats["new"] += 1
-    return stats
+        processed_cities.append(city)
+    return stats, processed_cities

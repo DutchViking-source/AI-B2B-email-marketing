@@ -45,7 +45,7 @@ def cmd_find_leads(args: argparse.Namespace) -> None:
     store = LeadStore(cfg.leads_db_path)
     finder = GooglePlacesLeadFinder(cfg.google_places_api_key)
     email_finder = EmailFinder()
-    stats = discover_leads(finder, email_finder, store, niches, cities, args.max_per_query)
+    stats, _ = discover_leads(finder, email_finder, store, niches, cities, args.max_per_query)
     print(f"Places found: {stats['found']} | with email: {stats['with_email']} | new leads saved: {stats['new']}")
 
 
@@ -137,11 +137,14 @@ def cmd_daily_run(args: argparse.Namespace) -> None:
     niches = [n.strip() for n in args.niches.split(",") if n.strip()]
     finder = GooglePlacesLeadFinder(cfg.google_places_api_key)
     email_finder = EmailFinder()
-    stats = discover_leads(finder, email_finder, store, niches, cities, args.max_per_query)
-    for city in cities:
+    stats, processed_cities = discover_leads(
+        finder, email_finder, store, niches, cities, args.max_per_query,
+        max_new=args.max_new_per_run,
+    )
+    for city in processed_cities:
         store.mark_city_searched(city)
     print(
-        f"Searched {cities}: found {stats['found']}, with email {stats['with_email']}, "
+        f"Searched {processed_cities}: found {stats['found']}, with email {stats['with_email']}, "
         f"new {stats['new']}"
     )
 
@@ -206,6 +209,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cities-per-run", type=int, default=8)
     p.add_argument("--niches", default=",".join(NICHE_QUERIES), help=f"Comma-separated: {list(NICHE_QUERIES)}")
     p.add_argument("--max-per-query", type=int, default=6)
+    p.add_argument("--max-new-per-run", type=int, default=50,
+                    help="Stop starting new cities once this many new leads have been stored")
     p.set_defaults(func=cmd_daily_run)
 
     p = sub.add_parser("export-csv", help="Export leads to a CSV file")

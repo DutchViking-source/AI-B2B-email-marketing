@@ -52,12 +52,16 @@ class EmailFinder:
         return None
 
     def _extract_from_html(self, html: str) -> set[str]:
+        # Decode once up front so neither the mailto scan nor the raw-text
+        # fallback below can pick up a stray %20 (or similar) glued onto an
+        # address by whatever CMS/template produced the page.
+        html = unquote(html)
         soup = BeautifulSoup(html, "html.parser")
         found = set()
         for a in soup.find_all("a", href=True):
             href = a["href"]
             if href.lower().startswith("mailto:"):
-                addr = unquote(href[7:].split("?", 1)[0]).strip()
+                addr = href[7:].split("?", 1)[0].strip()
                 found.add(addr)
         # Fallback: scan the raw text for anything email-shaped too.
         for match in re.findall(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", html):
