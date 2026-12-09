@@ -53,6 +53,7 @@ body{background:#1a1a1a;padding:24px;font-family:Arial,sans-serif}
 .b-hero img{width:100%;object-fit:cover;display:block}
 .b-imgrid .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .b-imgrid img{width:100%;height:130px;object-fit:cover;display:block}
+.b-fullimg img{width:100%;object-fit:cover;display:block}
 """
 
 HEADER_HTML = (
@@ -294,10 +295,11 @@ def render_step4(lead: Lead, company_name: str, company_address: str) -> tuple[s
 def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
     """One-off correction blast: our Calendly booking link was broken, now fixed.
 
-    Not part of the automated step 1-4 sequence (not in RENDERERS/STEP_WAIT_DAYS) —
-    send it as a single manual/one-off batch to whoever already got the intro.
+    First of a 4-part "relaunch" mini-sequence (link_fix -> followup 2/3/4),
+    pushed to Brevo as standalone Templates for a hand-built Automation
+    workflow — not wired into the automated step 1-4 sequence.
     """
-    subject = f"Small fix on our end, {lead.gym_name} — the link works now"
+    subject = f"{lead.gym_name}, you almost missed this — our mistake"
     inner = (
         '<div class="eblock b-hero"><div class="b-inner">'
         '<img src="https://i.ibb.co/rKQQNjk4/muay-thai-set.jpg" alt="WarriorWear fightwear"></div></div>'
@@ -329,6 +331,85 @@ def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -
     return subject, html, text
 
 
+def render_relaunch_step2(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
+    """2nd of the 4-part relaunch mini-sequence: a short, curiosity-driven nudge."""
+    subject = f"{lead.gym_name}, did you catch this the second time?"
+    inner = (
+        '<div class="eblock b-kicker"><div class="b-inner"><div class="kk">SECOND TRY</div></div></div>'
+        '<div class="eblock b-headline"><div class="b-inner">'
+        '<div class="hl">Still on the table.</div>'
+        '<div class="hl-em">Just checking the link found you this time.</div></div></div>'
+        '<div class="eblock b-text"><div class="b-inner"><p>'
+        f"Following up in case our last note got buried — the booking link is fixed, and the offer for "
+        f"{lead.gym_name} hasn't changed: a custom rashguard line built around your gym, zero upfront cost, "
+        "we handle design and production."
+        "</p><p>"
+        "Takes 10 minutes to see if it's a fit. No pressure if the timing's off — just didn't want this one "
+        "to slip through because of a technical hiccup on our end."
+        "</p></div></div>"
+        + _cta_block("Book a Free Discovery Call →", "Link confirmed working. No commitment.")
+    )
+    html = _shell(subject, inner, company_name)
+    text = (
+        f"Following up in case the last note got buried — booking link is fixed, offer for {lead.gym_name} "
+        f"stands: custom rashguard line, zero upfront cost.\n\n"
+        f"Book a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+    )
+    return subject, html, text
+
+
+def render_relaunch_step3(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
+    """3rd of the 4-part relaunch mini-sequence: value/proof angle, image + stats."""
+    subject = f"What {lead.gym_name} would get that most gyms don't"
+    inner = (
+        '<div class="eblock b-kicker"><div class="b-inner"><div class="kk">WHY THIS IS DIFFERENT</div></div></div>'
+        '<div class="eblock b-headline"><div class="b-inner">'
+        '<div class="hl">Not another supplier.</div>'
+        '<div class="hl-em">A brand built around your gym.</div></div></div>'
+        '<div class="eblock b-text"><div class="b-inner"><p>'
+        f"Most gear offers {lead.gym_name} gets are templates with a logo slapped on. This isn't that — "
+        "we design the line from scratch around your colors, your identity, your fighters."
+        "</p></div></div>"
+        '<div class="eblock b-fullimg"><div class="b-inner">'
+        '<img src="https://i.ibb.co/4GMY5MT/Eagypt-tshirt.jpg" alt="WarriorWear apparel"></div></div>'
+        '<div class="eblock b-stats"><div class="b-inner"><div class="proof">'
+        '<div class="proof-item"><div class="pnum">100%</div><div class="plbl">Custom Design</div></div>'
+        '<div class="proof-item"><div class="pnum">€0</div><div class="plbl">Upfront Cost</div></div>'
+        '<div class="proof-item"><div class="pnum">Free</div><div class="plbl">Design Process</div></div>'
+        "</div></div></div>"
+        + _cta_block("Book a Free Discovery Call →", "No commitment. No minimums.")
+    )
+    html = _shell(subject, inner, company_name)
+    text = (
+        f"Most gear offers {lead.gym_name} gets are templated. This is a line designed from scratch around "
+        f"your gym — 100% custom, free design process, zero upfront cost.\n\n"
+        f"Book a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+    )
+    return subject, html, text
+
+
+def render_relaunch_step4(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
+    """4th of the 4-part relaunch mini-sequence: final, low-key break-up note."""
+    subject = f"Last word on this, {lead.gym_name} — then I'll stop"
+    inner = (
+        '<div class="eblock b-kicker"><div class="b-inner"><div class="kk">LAST CALL</div></div></div>'
+        '<div class="eblock b-headline"><div class="b-inner">'
+        '<div class="hl">Should we close the loop?</div></div></div>'
+        '<div class="eblock b-text"><div class="b-inner"><p>'
+        f"Last note from me on this one — if custom gear for {lead.gym_name} isn't a priority right now, "
+        "totally understood, and sorry again for the broken link earlier. Reply \"not now\" and I'll leave "
+        "it there. If timing's ever better, the offer stands."
+        "</p></div></div>"
+        + _cta_block("Book a Free Discovery Call →", "No commitment. No minimums.")
+    )
+    html = _shell(subject, inner, company_name)
+    text = (
+        f"Last note — if custom gear for {lead.gym_name} isn't a priority right now, no worries. Reply "
+        f"'not now' and I'll leave it there.\n\nBook a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+    )
+    return subject, html, text
+
+
 RENDERERS = {1: render_step1, 2: render_step2, 3: render_step3, 4: render_step4}
 
 # --- Support for pushing these designs into Brevo as native Templates ---
@@ -351,4 +432,32 @@ def render_for_brevo_template(step: int, company_name: str) -> tuple[str, str]:
     """
     merge_lead = Lead(gym_name=GYM_MERGE_TAG, niche="")
     subject, html, _text = RENDERERS[step](merge_lead, company_name, "")
+    return subject, html
+
+
+# --- "Relaunch" mini-sequence: Calendly-link-fix correction + 3 follow-ups ---
+# Standalone 4-part sequence, separate from the main RENDERERS/STEP_WAIT_DAYS
+# cadence — pushed to Brevo as Templates for a hand-built Automation workflow.
+RELAUNCH_RENDERERS = {
+    1: render_link_fix_email,
+    2: render_relaunch_step2,
+    3: render_relaunch_step3,
+    4: render_relaunch_step4,
+}
+
+RELAUNCH_TEMPLATE_NAMES = {
+    1: "Combat Gym Relaunch - Step 1 Link Fix Correction",
+    2: "Combat Gym Relaunch - Step 2 Second Try",
+    3: "Combat Gym Relaunch - Step 3 Why This Is Different",
+    4: "Combat Gym Relaunch - Step 4 Last Call",
+}
+
+
+def render_relaunch_for_brevo_template(step: int, company_name: str) -> tuple[str, str]:
+    """Same copy/design as the RELAUNCH_RENDERERS, but with the gym name as a
+    Brevo merge tag rather than a literal string — for saving as a reusable
+    Brevo Template.
+    """
+    merge_lead = Lead(gym_name=GYM_MERGE_TAG, niche="")
+    subject, html, _text = RELAUNCH_RENDERERS[step](merge_lead, company_name, "")
     return subject, html

@@ -109,6 +109,16 @@ def cmd_push_brevo_templates(args: argparse.Namespace) -> None:
     print("Pick these by name inside your Automation workflow's 'Send Email' steps.")
 
 
+def cmd_push_relaunch_templates(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    template_ids = seq.push_relaunch_templates_to_brevo()
+    print("Pushed relaunch (link-fix) templates to Brevo (Campaigns > Templates):")
+    for step, tid in sorted(template_ids.items()):
+        print(f"  step {step}: template id {tid}")
+    print("Pick these by name inside your Automation workflow's 'Send Email' steps.")
+
+
 def cmd_seed_searched_cities(args: argparse.Namespace) -> None:
     cfg = load_config()
     store = LeadStore(cfg.leads_db_path)
@@ -195,6 +205,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Publish the 4 step designs as Brevo Templates for use in a native Automation workflow",
     )
     p.set_defaults(func=cmd_push_brevo_templates)
+
+    p = sub.add_parser(
+        "push-relaunch-templates",
+        help="Publish the 4-part relaunch/link-fix mini-sequence as Brevo Templates",
+    )
+    p.set_defaults(func=cmd_push_relaunch_templates)
 
     p = sub.add_parser(
         "seed-searched-cities",

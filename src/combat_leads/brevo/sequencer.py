@@ -23,7 +23,14 @@ from ..models import (
 )
 from ..storage import LeadStore
 from .client import BrevoAPIError, BrevoClient
-from .templates import RENDERERS, STEP_WAIT_DAYS, TEMPLATE_NAMES, render_for_brevo_template
+from .templates import (
+    RELAUNCH_TEMPLATE_NAMES,
+    RENDERERS,
+    STEP_WAIT_DAYS,
+    TEMPLATE_NAMES,
+    render_for_brevo_template,
+    render_relaunch_for_brevo_template,
+)
 
 STEP_STATUS = {1: EMAILED_STEP1, 2: EMAILED_STEP2, 3: EMAILED_STEP3, 4: EMAILED_STEP4}
 STEP_SENT_FIELD = {1: "step1_sent_at", 2: "step2_sent_at", 3: "step3_sent_at", 4: "step4_sent_at"}
@@ -64,6 +71,24 @@ class OutreachSequencer:
         template_ids = {}
         for step, name in TEMPLATE_NAMES.items():
             subject, html = render_for_brevo_template(step, self.company_name)
+            template_ids[step] = self.brevo.create_or_update_template(
+                name=name,
+                subject=subject,
+                html_content=html,
+                sender_name=self.sender_name,
+                sender_email=self.sender_email,
+                reply_to=self.reply_to,
+            )
+        return template_ids
+
+    def push_relaunch_templates_to_brevo(self) -> dict[int, int]:
+        """Publish the 4-part "relaunch" mini-sequence (link-fix correction +
+        3 follow-ups) as Brevo Templates, same merge-tag approach as
+        push_templates_to_brevo.
+        """
+        template_ids = {}
+        for step, name in RELAUNCH_TEMPLATE_NAMES.items():
+            subject, html = render_relaunch_for_brevo_template(step, self.company_name)
             template_ids[step] = self.brevo.create_or_update_template(
                 name=name,
                 subject=subject,
