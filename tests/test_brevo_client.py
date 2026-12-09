@@ -80,7 +80,7 @@ def test_ensure_contact_attributes_creates_only_missing():
 def test_create_or_update_template_creates_when_missing():
     client = BrevoClient("k")
     with requests_mock.Mocker() as m:
-        m.get("https://api.brevo.com/v3/smtp/templates?limit=50", json={"templates": []})
+        m.get("https://api.brevo.com/v3/smtp/templates?limit=10&offset=0", json={"templates": []})
         create_mock = m.post("https://api.brevo.com/v3/smtp/templates", json={"id": 42})
         tid = client.create_or_update_template(
             name="Combat Gym Outreach - Step 1 Intro",
@@ -99,7 +99,7 @@ def test_create_or_update_template_updates_existing():
     client = BrevoClient("k")
     with requests_mock.Mocker() as m:
         m.get(
-            "https://api.brevo.com/v3/smtp/templates?limit=50",
+            "https://api.brevo.com/v3/smtp/templates?limit=10&offset=0",
             json={"templates": [{"id": 7, "name": "Combat Gym Outreach - Step 1 Intro"}]},
         )
         put_mock = m.put("https://api.brevo.com/v3/smtp/templates/7", json={})
@@ -112,6 +112,24 @@ def test_create_or_update_template_updates_existing():
         )
     assert tid == 7
     assert put_mock.called
+
+
+def test_list_templates_paginates_in_small_pages():
+    client = BrevoClient("k")
+    page1 = [{"id": i, "name": f"t{i}"} for i in range(10)]
+    page2 = [{"id": 10, "name": "t10"}]
+    with requests_mock.Mocker() as m:
+        m.get(
+            "https://api.brevo.com/v3/smtp/templates?limit=10&offset=0",
+            json={"templates": page1},
+        )
+        m.get(
+            "https://api.brevo.com/v3/smtp/templates?limit=10&offset=10",
+            json={"templates": page2},
+        )
+        result = client.list_templates()
+    assert len(result) == 11
+    assert result[-1]["id"] == 10
 
 
 def test_get_contact_returns_none_on_404():

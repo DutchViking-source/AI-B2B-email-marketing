@@ -97,7 +97,20 @@ class BrevoClient:
         return False
 
     def list_templates(self) -> list[dict]:
-        return self._request("GET", "/smtp/templates?limit=50").get("templates", [])
+        """Paginated in small pages — the full htmlContent per template makes a
+        single big page slow enough to blow Brevo's own origin timeout once the
+        account accumulates templates (confirmed: 20 templates -> 504s at limit=50).
+        """
+        templates: list[dict] = []
+        offset = 0
+        page_size = 10
+        while True:
+            page = self._request("GET", f"/smtp/templates?limit={page_size}&offset={offset}").get("templates", [])
+            templates.extend(page)
+            if len(page) < page_size:
+                break
+            offset += page_size
+        return templates
 
     def create_or_update_template(
         self,
