@@ -23,7 +23,7 @@ class BrevoClient:
         })
 
     def _request(self, method: str, path: str, **kwargs) -> dict:
-        resp = self.session.request(method, f"{BASE_URL}{path}", timeout=60, **kwargs)
+        resp = self.session.request(method, f"{BASE_URL}{path}", timeout=120, **kwargs)
         if resp.status_code >= 400:
             raise BrevoAPIError(resp.status_code, resp.text)
         if not resp.content:

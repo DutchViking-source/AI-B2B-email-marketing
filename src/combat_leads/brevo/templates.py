@@ -50,6 +50,9 @@ body{background:#1a1a1a;padding:24px;font-family:Arial,sans-serif}
 .scon{font-size:10px;color:#B8952A}
 .b-footer{padding:10px 22px;text-align:center}
 .b-footer p{font-size:7px;letter-spacing:1px;opacity:.4;color:#999999}
+.b-hero img{width:100%;object-fit:cover;display:block}
+.b-imgrid .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.b-imgrid img{width:100%;height:130px;object-fit:cover;display:block}
 """
 
 HEADER_HTML = (
@@ -296,6 +299,8 @@ def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -
     """
     subject = f"Small fix on our end, {lead.gym_name} — the link works now"
     inner = (
+        '<div class="eblock b-hero"><div class="b-inner">'
+        '<img src="https://i.ibb.co/rKQQNjk4/muay-thai-set.jpg" alt="WarriorWear fightwear"></div></div>'
         '<div class="eblock b-kicker"><div class="b-inner"><div class="kk">QUICK CORRECTION</div></div></div>'
         '<div class="eblock b-headline"><div class="b-inner">'
         '<div class="hl">Our bad.</div>'
@@ -308,6 +313,10 @@ def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -
         "we handle the rest. Grab a slot below, or just hit reply and tell us what you're picturing — "
         "either way works."
         "</p></div></div>"
+        '<div class="eblock b-imgrid"><div class="b-inner"><div class="grid">'
+        '<div class="cell"><img src="https://i.ibb.co/VY89w9rb/thai-short6.jpg" alt="Custom fight shorts"></div>'
+        '<div class="cell"><img src="https://i.ibb.co/kVszYWd8/Viking-short6.jpg" alt="Custom fight shorts"></div>'
+        '</div></div></div>'
         + _cta_block("Book a Free Discovery Call →", "Link's live again. No commitment.")
     )
     html = _shell(subject, inner, company_name)
