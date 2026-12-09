@@ -288,6 +288,38 @@ def render_step4(lead: Lead, company_name: str, company_address: str) -> tuple[s
     return subject, html, text
 
 
+def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
+    """One-off correction blast: our Calendly booking link was broken, now fixed.
+
+    Not part of the automated step 1-4 sequence (not in RENDERERS/STEP_WAIT_DAYS) —
+    send it as a single manual/one-off batch to whoever already got the intro.
+    """
+    subject = f"Small fix on our end, {lead.gym_name} — the link works now"
+    inner = (
+        '<div class="eblock b-kicker"><div class="b-inner"><div class="kk">QUICK CORRECTION</div></div></div>'
+        '<div class="eblock b-headline"><div class="b-inner">'
+        '<div class="hl">Our bad.</div>'
+        '<div class="hl-em">The booking link was broken.</div></div></div>'
+        '<div class="eblock b-text"><div class="b-inner"><p>'
+        f"Quick one — if you tried to book a call with us about custom rashguards for {lead.gym_name} "
+        "and the link didn't work, that one's on us. It's fixed now."
+        "</p><p>"
+        "Still happy to design something built around your gym's colors and identity — zero upfront cost, "
+        "we handle the rest. Grab a slot below, or just hit reply and tell us what you're picturing — "
+        "either way works."
+        "</p></div></div>"
+        + _cta_block("Book a Free Discovery Call →", "Link's live again. No commitment.")
+    )
+    html = _shell(subject, inner, company_name)
+    text = (
+        f"Quick one — if you tried to book a call about custom rashguards for {lead.gym_name} and the "
+        f"link didn't work, that's on us. It's fixed now.\n\n"
+        f"Book a call: {CTA_URL}\n\nOr just reply and tell us what you're picturing.\n\n"
+        f"Niels Björnsson, WarriorWear"
+    )
+    return subject, html, text
+
+
 RENDERERS = {1: render_step1, 2: render_step2, 3: render_step3, 4: render_step4}
 
 # --- Support for pushing these designs into Brevo as native Templates ---
