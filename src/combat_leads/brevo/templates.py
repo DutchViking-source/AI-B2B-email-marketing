@@ -21,6 +21,11 @@ STEP_WAIT_DAYS = {2: 3, 3: 7, 4: 30}
 
 CTA_URL = "https://calendly.com/niels-bjornsson/30min"
 INSTAGRAM_HANDLE = "@warriorwearr"
+CONTACT_PHONE = "+352 661 660 100"
+NO_CALENDLY_LINE = (
+    f"If you don't have or don't want to schedule a meeting on Calendly, or you'd rather "
+    f"discuss this somewhere else, just reply to this email or reach us at {CONTACT_PHONE}."
+)
 
 BASE_CSS = """
 body{background:#1a1a1a;padding:24px;font-family:Arial,sans-serif}
@@ -91,7 +96,9 @@ def _cta_block(cta_text: str, cta_sub: str) -> str:
     return (
         '<div class="eblock b-cta"><div class="b-inner">'
         f'<a class="cta-btn" href="{CTA_URL}">{cta_text}</a>'
-        f'<span class="cta-sub">{cta_sub}</span></div></div>'
+        f'<span class="cta-sub">{cta_sub}</span>'
+        f'<span class="cta-sub" style="display:block;margin-top:10px">{NO_CALENDLY_LINE}</span>'
+        '</div></div>'
     )
 
 
@@ -192,6 +199,7 @@ body{background:#1a1a1a;padding:24px;font-family:Arial,sans-serif}
         <img id="fimg-b9" src="https://i.ibb.co/4GMY5MT/Eagypt-tshirt.jpg" alt="Eagypt-tshirt" border="0"></a></div></div><div class="eblock b-cta" data-type="cta" id="b10" style="background: rgb(13, 13, 13);"><div class="b-inner">
         <a class="cta-btn" id="ctabtn-b10" href="https://calendly.com/niels-bjornsson/30min" style="background:#B8952A;text-decoration:none;color:#ffffff">Book a Free Discovery Call →</a>
         <span class="cta-sub" style="color:#999999">No commitment. No minimums. Just a real conversation.</span>
+        <span class="cta-sub" style="color:#999999;display:block;margin-top:10px">@@NO_CALENDLY_LINE@@</span>
         </div></div><div class="eblock b-qr" data-type="qr" id="b11"><div class="b-inner">
         <div class="qlbl" style="color:#B8952A">FOLLOW US ON INSTAGRAM</div>
         <div id="qr-out" title="https://www.instagram.com/warriorwearr/"><canvas width="110" height="110" style="display: none;"></canvas><img src=""><img src="https://i.ibb.co/3yY2DMtd/QR-code.png" alt="QR code" border="0"></a></div>
@@ -206,7 +214,7 @@ body{background:#1a1a1a;padding:24px;font-family:Arial,sans-serif}
 
 def render_step1(lead: Lead, company_name: str, company_address: str) -> tuple[str, str, str]:
     subject = "Your Gym Deserves Gear That Represents You"
-    html = STEP1_HTML.replace("@@GYM_NAME@@", lead.gym_name)
+    html = STEP1_HTML.replace("@@GYM_NAME@@", lead.gym_name).replace("@@NO_CALENDLY_LINE@@", NO_CALENDLY_LINE)
     text = (
         f"Hey {lead.gym_name} — we know most gyms already have a supplier, but what if we "
         f"offered something better?\n\n"
@@ -216,6 +224,7 @@ def render_step1(lead: Lead, company_name: str, company_address: str) -> tuple[s
         f"Would it really be a bad idea to see a rashguard designed exclusively for your academy?\n\n"
         f"100% custom design, free design process, zero effort on your end.\n\n"
         f"Book a free discovery call: {CTA_URL}\n\n"
+        f"{NO_CALENDLY_LINE}\n\n"
         f"Niels Björnsson\nCo-Founder, WarriorWear"
     )
     return subject, html, text
@@ -239,7 +248,7 @@ def render_step2(lead: Lead, company_name: str, company_address: str) -> tuple[s
     text = (
         f"Quick bump on my note about custom gear for {lead.gym_name} — free design process, "
         f"no upfront cost. Happy to send samples or grab 10 minutes if useful.\n\n"
-        f"Book a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"Book a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\nNiels Björnsson, WarriorWear"
     )
     return subject, html, text
 
@@ -266,7 +275,8 @@ def render_step3(lead: Lead, company_name: str, company_address: str) -> tuple[s
     html = _shell(subject, inner, company_name)
     text = (
         f"One more angle for {lead.gym_name}: free design process, gyms usually have their own "
-        f"branded line live within a few weeks.\n\nBook a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"branded line live within a few weeks.\n\nBook a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\n"
+        f"Niels Björnsson, WarriorWear"
     )
     return subject, html, text
 
@@ -287,7 +297,8 @@ def render_step4(lead: Lead, company_name: str, company_address: str) -> tuple[s
     html = _shell(subject, inner, company_name)
     text = (
         f"Last note — if branded gear for {lead.gym_name} isn't a priority right now, no worries. "
-        f"Reply 'not now' and I'll leave it there.\n\nBook a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"Reply 'not now' and I'll leave it there.\n\nBook a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\n"
+        f"Niels Björnsson, WarriorWear"
     )
     return subject, html, text
 
@@ -326,6 +337,7 @@ def render_link_fix_email(lead: Lead, company_name: str, company_address: str) -
         f"Quick one — if you tried to book a call about custom rashguards for {lead.gym_name} and the "
         f"link didn't work, that's on us. It's fixed now.\n\n"
         f"Book a call: {CTA_URL}\n\nOr just reply and tell us what you're picturing.\n\n"
+        f"{NO_CALENDLY_LINE}\n\n"
         f"Niels Björnsson, WarriorWear"
     )
     return subject, html, text
@@ -353,7 +365,7 @@ def render_relaunch_step2(lead: Lead, company_name: str, company_address: str) -
     text = (
         f"Following up in case the last note got buried — booking link is fixed, offer for {lead.gym_name} "
         f"stands: custom rashguard line, zero upfront cost.\n\n"
-        f"Book a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"Book a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\nNiels Björnsson, WarriorWear"
     )
     return subject, html, text
 
@@ -383,7 +395,7 @@ def render_relaunch_step3(lead: Lead, company_name: str, company_address: str) -
     text = (
         f"Most gear offers {lead.gym_name} gets are templated. This is a line designed from scratch around "
         f"your gym — 100% custom, free design process, zero upfront cost.\n\n"
-        f"Book a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"Book a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\nNiels Björnsson, WarriorWear"
     )
     return subject, html, text
 
@@ -405,7 +417,8 @@ def render_relaunch_step4(lead: Lead, company_name: str, company_address: str) -
     html = _shell(subject, inner, company_name)
     text = (
         f"Last note — if custom gear for {lead.gym_name} isn't a priority right now, no worries. Reply "
-        f"'not now' and I'll leave it there.\n\nBook a call: {CTA_URL}\n\nNiels Björnsson, WarriorWear"
+        f"'not now' and I'll leave it there.\n\nBook a call: {CTA_URL}\n\n{NO_CALENDLY_LINE}\n\n"
+        f"Niels Björnsson, WarriorWear"
     )
     return subject, html, text
 

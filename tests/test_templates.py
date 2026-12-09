@@ -1,4 +1,5 @@
 from combat_leads.brevo.templates import (
+    CONTACT_PHONE,
     RELAUNCH_RENDERERS,
     RELAUNCH_TEMPLATE_NAMES,
     RENDERERS,
@@ -55,3 +56,14 @@ def test_render_relaunch_for_brevo_template_uses_merge_tag():
         subject, html = render_relaunch_for_brevo_template(step, "WarriorWear")
         assert "{{ contact.GYM_NAME" in subject or "{{ contact.GYM_NAME" in html
         assert step in RELAUNCH_TEMPLATE_NAMES
+
+
+def test_every_email_includes_phone_fallback():
+    lead = make_lead()
+    for step in (1, 2, 3, 4):
+        _subject, html, text = RENDERERS[step](lead, "WarriorWear", "Some Address")
+        assert CONTACT_PHONE in html
+        assert CONTACT_PHONE in text
+        _subject, html, text = RELAUNCH_RENDERERS[step](lead, "WarriorWear", "Some Address")
+        assert CONTACT_PHONE in html
+        assert CONTACT_PHONE in text
