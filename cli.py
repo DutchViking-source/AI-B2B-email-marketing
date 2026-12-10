@@ -119,6 +119,15 @@ def cmd_push_relaunch_templates(args: argparse.Namespace) -> None:
     print("Pick these by name inside your Automation workflow's 'Send Email' steps.")
 
 
+def cmd_create_workflow(args: argparse.Namespace) -> None:
+    cfg = load_config()
+    seq = _make_sequencer(cfg)
+    result = seq.create_main_sequence_workflow()
+    print(f"Created workflow id {result['id']}, status: {result['status']} (draft, nothing sent yet)")
+    print(f"Review/edit it here: {result['definition']['editor_url']}")
+    print("Activate it in the Brevo dashboard, or via PUT /automation/workflows/{id}/status, when ready.")
+
+
 def cmd_seed_searched_cities(args: argparse.Namespace) -> None:
     cfg = load_config()
     store = LeadStore(cfg.leads_db_path)
@@ -211,6 +220,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Publish the 4-part relaunch/link-fix mini-sequence as Brevo Templates",
     )
     p.set_defaults(func=cmd_push_relaunch_templates)
+
+    p = sub.add_parser(
+        "create-workflow",
+        help="Create the native Brevo Automation workflow for the main 4-step sequence (draft only)",
+    )
+    p.set_defaults(func=cmd_create_workflow)
 
     p = sub.add_parser(
         "seed-searched-cities",

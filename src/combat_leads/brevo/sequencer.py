@@ -1,10 +1,13 @@
 """Drives the outreach workflow: sync leads to Brevo, send the intro, then
 follow-ups at +3 / +7 / +30 days, weekdays only (no sends on Sat/Sun).
 
-Brevo's public API doesn't expose creating a true multi-step Automation
-workflow with delays (that's dashboard-only), so this class *is* the
-workflow: call send_due_followups once a day (any day, including weekends —
-it simply no-ops on non-weekdays) and it sends whatever has come due.
+Historical note: for most of this project, Brevo's public API had no way to
+create a true multi-step Automation workflow with delays, so this class was
+the workflow (send_due_followups driven by a daily cron). Brevo added
+POST /automation/workflows on 2026-11-30 — see
+create_main_sequence_workflow()/push the workflow once via the CLI and Brevo
+itself now handles the timing natively. This class is kept as a fallback/
+for accounts or periods where the native workflow isn't set up or active.
 """
 from __future__ import annotations
 
@@ -98,6 +101,33 @@ class OutreachSequencer:
                 reply_to=self.reply_to,
             )
         return template_ids
+
+    def create_main_sequence_workflow(self, template_ids: dict[int, int] | None = None) -> dict:
+        """Create the native Brevo Automation workflow for the main 4-step
+        sequence: trigger on joining self.list_name, step1 -> 3d -> step2 ->
+        7d -> step3 -> 30d -> step4, weekdays-only sends.
+
+        template_ids defaults to the known step 1-4 template IDs (11-14) from
+        push_templates_to_brevo's first run; pass the dict it returns if those
+        ever change. Returns Brevo's create-workflow response (id, status
+        "inactive"/draft, editor_url, ...) — nothing is sent until the
+        workflow is reviewed and activated.
+        """
+        ids = template_ids or {1: 11, 2: 12, 3: 13, 4: 14}
+        return self.brevo.create_weekday_sequence_workflow(
+            name="Combat Gym Outreach - Main Sequence",
+            description=(
+                "Step 1 intro -> 3d -> Step 2 -> 7d -> Step 3 -> 30d -> Step 4. "
+                "Weekdays only via send_window."
+            ),
+            trigger_list_id=self._list_id_cached(),
+            trigger_list_name=self.list_name,
+            template_ids=[ids[1], ids[2], ids[3], ids[4]],
+            wait_durations=["P3D", "P7D", "P30D"],
+            tags_prefix="combat-gym-outreach-step",
+            sender_name=self.sender_name,
+            sender_email=self.sender_email,
+        )
 
     def sync_new_leads_to_brevo(self, limit: int = 100, progress=print) -> int:
         """Create/update Brevo contacts for leads with a validated email, mark them 'synced'.

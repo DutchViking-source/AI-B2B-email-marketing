@@ -167,3 +167,73 @@ class BrevoClient:
         if tags:
             payload["tags"] = tags
         return self._request("POST", "/smtp/email", json=payload)
+
+    def create_weekday_sequence_workflow(
+        self,
+        name: str,
+        description: str,
+        trigger_list_id: int,
+        trigger_list_name: str,
+        template_ids: list[int],
+        wait_durations: list[str],
+        tags_prefix: str,
+        sender_name: str,
+        sender_email: str,
+        timezone: str = "Europe/Vienna",
+        window_from: str = "08:00",
+        window_to: str = "19:00",
+    ) -> dict:
+        """Create a native Brevo Automation workflow (POST /automation/workflows):
+        trigger on list join, then send each template in order with a time_delay
+        wait between them. Every send_email step gets a Mon-Fri send_window so
+        nothing actually goes out on a weekend, even if its wait elapses then.
+
+        Always created as a draft ("inactive") — Brevo never activates it via
+        this call, so nothing is sent until the workflow is reviewed and
+        activated (in the dashboard, or via PUT .../status).
+
+        len(wait_durations) must be len(template_ids) - 1 (one wait between
+        each pair of consecutive sends). wait_durations are ISO 8601 (e.g. "P3D").
+        """
+        if len(wait_durations) != len(template_ids) - 1:
+            raise ValueError("wait_durations must have exactly one fewer entry than template_ids")
+
+        weekday_window = {
+            "timezone": timezone,
+            "days": [
+                {"day": day, "from": window_from, "to": window_to}
+                for day in ("monday", "tuesday", "wednesday", "thursday", "friday")
+            ],
+        }
+
+        steps = []
+        for i, template_id in enumerate(template_ids, start=1):
+            step_id = f"step{i}"
+            next_id = f"delay{i}" if i < len(template_ids) else None
+            steps.append({
+                "id": step_id,
+                "type": "send_email",
+                "next": next_id,
+                "send_email": {
+                    "template_id": template_id,
+                    "tags": [f"{tags_prefix}{i}"],
+                    "send_window": weekday_window,
+                },
+            })
+            if i < len(template_ids):
+                steps.append({
+                    "id": f"delay{i}",
+                    "type": "time_delay",
+                    "next": f"step{i + 1}",
+                    "time_delay": {"duration": wait_durations[i - 1]},
+                })
+
+        body = {
+            "name": name,
+            "description": description,
+            "triggers": [
+                {"type": "added_to_lists", "lists": [{"id": trigger_list_id, "name": trigger_list_name}]}
+            ],
+            "steps": steps,
+        }
+        return self._request("POST", "/automation/workflows", json=body)

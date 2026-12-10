@@ -132,6 +132,49 @@ def test_list_templates_paginates_in_small_pages():
     assert result[-1]["id"] == 10
 
 
+def test_create_weekday_sequence_workflow_builds_correct_steps():
+    client = BrevoClient("k")
+    with requests_mock.Mocker() as m:
+        m.post(
+            "https://api.brevo.com/v3/automation/workflows",
+            json={"id": 5, "status": "inactive", "definition": {"editor_url": "https://app.brevo.com/automation/edit/5"}},
+        )
+        result = client.create_weekday_sequence_workflow(
+            name="Test Sequence",
+            description="desc",
+            trigger_list_id=9,
+            trigger_list_name="Combat Gym Leads",
+            template_ids=[11, 12, 13, 14],
+            wait_durations=["P3D", "P7D", "P30D"],
+            tags_prefix="combat-gym-outreach-step",
+            sender_name="WarriorWear",
+            sender_email="contact@warriorwearfighter.com",
+        )
+    assert result["id"] == 5
+    assert result["status"] == "inactive"
+    sent = m.last_request.json()
+    assert sent["triggers"] == [{"type": "added_to_lists", "lists": [{"id": 9, "name": "Combat Gym Leads"}]}]
+    step_types = [s["type"] for s in sent["steps"]]
+    assert step_types == [
+        "send_email", "time_delay", "send_email", "time_delay", "send_email", "time_delay", "send_email",
+    ]
+    assert sent["steps"][0]["send_email"]["template_id"] == 11
+    assert sent["steps"][1]["time_delay"]["duration"] == "P3D"
+    assert sent["steps"][-1]["next"] is None
+    assert sent["steps"][0]["send_email"]["send_window"]["days"][0]["day"] == "monday"
+    assert len(sent["steps"][0]["send_email"]["send_window"]["days"]) == 5
+
+
+def test_create_weekday_sequence_workflow_validates_wait_count():
+    client = BrevoClient("k")
+    with pytest.raises(ValueError):
+        client.create_weekday_sequence_workflow(
+            name="x", description="y", trigger_list_id=1, trigger_list_name="L",
+            template_ids=[1, 2, 3], wait_durations=["P1D"],
+            tags_prefix="t", sender_name="s", sender_email="s@example.com",
+        )
+
+
 def test_get_contact_returns_none_on_404():
     client = BrevoClient("k")
     with requests_mock.Mocker() as m:
